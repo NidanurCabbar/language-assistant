@@ -1,0 +1,42 @@
+# ============================================================
+#  Language Learning Assistant - Python Bağımlılıkları
+#  Hedef: Raspberry Pi 5 (4GB RAM) + Hailo-8 AI HAT+
+# ============================================================
+
+# --- Temel ---
+PyYAML>=6.0
+numpy>=1.24,<2.0
+
+# --- Ses I/O ---
+PyAudio>=0.2.13
+sounddevice>=0.4.6
+soundfile>=0.12.1
+
+# --- Wake Word ---
+openwakeword>=0.6.0
+
+# --- VAD (Voice Activity Detection) ---
+webrtcvad>=2.0.10
+
+# --- STT (Speech-to-Text) ---
+faster-whisper>=1.0.0
+
+# --- LLM Client ---
+ollama>=0.3.0
+httpx>=0.25.0
+
+# --- TTS Post-processing ---
+pydub>=0.25.1
+
+# --- Japonca Metin Ön İşleme ---
+pykakasi>=2.2.1
+num2words>=0.5.13
+
+# --- Monitoring & Logging ---
+psutil>=5.9.0
+
+# --- Eğitim (sadece wake-word eğitimi sırasında gerekli) ---
+# tensorflow>=2.15.0
+# scipy>=1.11.0
+# librosa>=0.10.0
+# matplotlib>=3.8.0

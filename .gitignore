@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+
+# Models (büyük dosyalar - RPi'de indirilecek)
+models/whisper/*.bin
+models/piper/**/*.onnx
+models/wake_word/*.tflite
+models/wake_word/*.h5
+
+# Data (kişisel ses kayıtları)
+data/positive/*.wav
+data/negative/*.wav
+data/synthetic/*.wav
+data/test_positive/*.wav
+data/test_negative/*.wav
+
+# Logs
+logs/*.log
+logs/*.wav
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,107 @@
+# ============================================================
+#  Language Learning Assistant - Ana Konfigürasyon
+#  Donanım: Raspberry Pi 5 (4GB) + Hailo-8 AI HAT+ (13 TOPS)
+# ============================================================
+
+system:
+  device: "rpi5"
+  log_level: "INFO"                # DEBUG | INFO | WARNING | ERROR
+  log_file: "logs/assistant.log"
+  max_ram_usage_mb: 3200           # 4GB RAM'in güvenli sınırı
+
+# --- Wake Word (openWakeWord) ---
+wake_word:
+  engine: "openwakeword"
+  model_path: "models/wake_word/hey_friend_quantized.tflite"
+  threshold: 0.65                  # 0.0-1.0 (eğitim sonrası ayarla)
+  trigger_word: "hey_friend"
+  cooldown_seconds: 2              # Tetiklendikten sonra bekleme
+
+# --- VAD (Voice Activity Detection) ---
+vad:
+  engine: "webrtcvad"
+  aggressiveness: 2                # 0 (gevşek) - 3 (agresif)
+  sample_rate: 16000
+  frame_duration_ms: 30            # 10 | 20 | 30
+  silence_timeout_ms: 1500         # Sessizlik süresi -> kayıt biter
+  min_speech_duration_ms: 500      # Minimum konuşma süresi
+  max_speech_duration_s: 30        # Maksimum kayıt süresi
+
+# --- STT (Speech-to-Text: Faster-Whisper) ---
+stt:
+  engine: "faster_whisper"
+  model_size: "small"              # tiny | base | small (4GB RAM sınırı)
+  device: "cpu"                    # cpu | cuda | hailo (hailo varsa otomatik)
+  compute_type: "int8"             # int8 = düşük RAM, hızlı
+  language: null                   # null = otomatik algıla
+  beam_size: 3
+  vad_filter: true
+  model_path: "models/whisper"
+
+# --- LLM (Ollama) ---
+llm:
+  engine: "ollama"
+  model: "gemma2:2b"               # gemma2:2b | phi3:mini
+  base_url: "http://localhost:11434"
+  timeout: 60
+  max_tokens: 256
+  temperature: 0.7
+  system_prompt_template: |
+    Sen nazik ve sabırlı bir dil eğitmenisin.
+    Kullanıcının ana dili Türkçe. Hedef dil: {target_lang}.
+    Kurallar:
+    - Kısa ve net cümleler kur (maks 2-3 cümle).
+    - Telaffuz ipuçları ver.
+    - Hatayı düzelt ama cesaretini kırma.
+    - Yanıtını {target_lang} ve Türkçe karışık ver.
+    - Emojiler KULLANMA.
+
+# --- TTS (Piper) ---
+tts:
+  engine: "piper"
+  binary_path: "/usr/local/bin/piper"
+  output_sample_rate: 22050
+  speaker_id: 0
+  length_scale: 1.0                # Konuşma hızı (1.0 = normal)
+  models:
+    en:
+      model: "models/piper/en/en_US-lessac-medium.onnx"
+      config: "models/piper/en/en_US-lessac-medium.onnx.json"
+    tr:
+      model: "models/piper/tr/tr_TR-dfki-medium.onnx"
+      config: "models/piper/tr/tr_TR-dfki-medium.onnx.json"
+    ko:
+      model: "models/piper/ko/ko_KR-kss-medium.onnx"
+      config: "models/piper/ko/ko_KR-kss-medium.onnx.json"
+    ja:
+      model: "models/piper/ja/ja_JP-kokoro-medium-v1.1.onnx"
+      config: "models/piper/ja/ja_JP-kokoro-medium-v1.1.onnx.json"
+
+# --- Dil Ayarları ---
+languages:
+  supported:
+    - code: "en"
+      name: "English"
+      flag: "EN"
+    - code: "ko"
+      name: "Korean"
+      flag: "KO"
+    - code: "ja"
+      name: "Japanese"
+      flag: "JA"
+    - code: "tr"
+      name: "Turkish"
+      flag: "TR"
+  default_target: "en"
+  detection_keywords:
+    ko: ["korece", "korean", "한국어"]
+    ja: ["japonca", "japanese", "日本語"]
+    en: ["ingilizce", "english"]
+
+# --- Ses Donanımı ---
+audio:
+  input_device: null               # null = sistem varsayılanı
+  output_device: null
+  sample_rate: 16000
+  channels: 1
+  chunk_size: 1024
