@@ -71,11 +71,11 @@ tts:
       model: "models/piper/tr/tr_TR-dfki-medium.onnx"
       config: "models/piper/tr/tr_TR-dfki-medium.onnx.json"
     ko:
-      model: "models/piper/ko/ko_KR-kss-medium.onnx"
-      config: "models/piper/ko/ko_KR-kss-medium.onnx.json"
+      model: "models/piper/ko/ko_KR-kss.onnx"
+      config: "models/piper/ko/ko_KR-kss.onnx.json"
     ja:
-      model: "models/piper/ja/ja_JP-kokoro-medium-v1.1.onnx"
-      config: "models/piper/ja/ja_JP-kokoro-medium-v1.1.onnx.json"
+      model: "models/piper/ja/ja_JP-tsukuyomi.onnx"
+      config: "models/piper/ja/ja_JP-tsukuyomi.onnx.json"
 
 # --- Dil Ayarları ---
 languages:

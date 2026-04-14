@@ -26,10 +26,17 @@ class TextToSpeech:
         self._ja_preprocessor = None
 
     def initialize(self):
-        """Piper binary'sini ve modelleri kontrol et."""
-        # Binary kontrolü
+        """Piper modelleri kontrol et. Binary veya Python modu."""
+        self._use_python = False
+
+        # Binary kontrolü - yoksa Python piper-tts dene
         if not os.path.exists(self.binary_path):
-            logger.warning("Piper binary bulunamadi: %s", self.binary_path)
+            try:
+                import piper
+                self._use_python = True
+                logger.info("Piper Python modu kullanilacak")
+            except ImportError:
+                logger.warning("Ne piper binary ne de piper-tts paketi bulunamadi")
 
         # Model dosyalarını kontrol et
         for lang, paths in self.models.items():
@@ -75,6 +82,34 @@ class TextToSpeech:
         start = time.time()
 
         try:
+            raw_audio = None
+
+            if self._use_python:
+                raw_audio = self._synth_python(text, model_path, config_path)
+            else:
+                raw_audio = self._synth_binary(text, model_path, config_path)
+
+            if raw_audio is None:
+                # Fallback: onnxruntime ile doğrudan çalıştır
+                raw_audio = self._synth_onnx(text, model_path, config_path)
+
+            if raw_audio is None:
+                return None
+
+            elapsed = time.time() - start
+            logger.info(
+                "TTS tamamlandi (lang=%s, sure=%.2fs, boyut=%dKB)",
+                language, elapsed, len(raw_audio) // 1024,
+            )
+            return self._raw_to_wav(raw_audio)
+
+        except Exception as e:
+            logger.error("TTS hatasi: %s", e)
+            return None
+
+    def _synth_binary(self, text, model_path, config_path):
+        """Piper binary ile sentez."""
+        try:
             cmd = [
                 self.binary_path,
                 "--model", model_path,
@@ -83,35 +118,68 @@ class TextToSpeech:
                 "--length-scale", str(self.length_scale),
                 "--speaker", str(self.speaker_id),
             ]
-
             proc = subprocess.run(
-                cmd,
-                input=text.encode("utf-8"),
-                capture_output=True,
-                timeout=30,
+                cmd, input=text.encode("utf-8"),
+                capture_output=True, timeout=30,
             )
+            if proc.returncode == 0:
+                return proc.stdout
+            logger.warning("Piper binary hatasi: %s", proc.stderr.decode()[:200])
+        except (subprocess.TimeoutExpired, FileNotFoundError) as e:
+            logger.warning("Piper binary kullanilamadi: %s", e)
+        return None
 
-            if proc.returncode != 0:
-                logger.error("Piper hatasi: %s", proc.stderr.decode())
-                return None
+    def _synth_python(self, text, model_path, config_path):
+        """piper-tts Python paketi ile sentez."""
+        try:
+            from piper import PiperVoice
+            voice = PiperVoice.load(model_path, config_path=config_path)
+            import io, wave
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as wf:
+                voice.synthesize(text, wf)
+            # WAV'dan raw PCM çıkar (header'ı atla)
+            buf.seek(44)
+            return buf.read()
+        except Exception as e:
+            logger.warning("Piper Python hatasi: %s", e)
+        return None
 
-            raw_audio = proc.stdout
-            elapsed = time.time() - start
+    def _synth_onnx(self, text, model_path, config_path):
+        """ONNX Runtime ile dogrudan sentez (son fallback)."""
+        try:
+            import json
+            import numpy as np
+            import onnxruntime as ort
 
-            logger.info(
-                "TTS tamamlandi (lang=%s, sure=%.2fs, boyut=%dKB)",
-                language, elapsed, len(raw_audio) // 1024,
-            )
+            with open(config_path, "r") as f:
+                cfg = json.load(f)
 
-            # Raw PCM -> WAV
-            return self._raw_to_wav(raw_audio)
+            # Basit karakter -> id mapping
+            id_map = cfg.get("phoneme_id_map", {})
+            phoneme_ids = [0]  # BOS
+            for ch in text:
+                if ch in id_map:
+                    phoneme_ids.extend(id_map[ch])
+                    phoneme_ids.append(0)  # pad
+            phoneme_ids.append(0)  # EOS
 
-        except subprocess.TimeoutExpired:
-            logger.error("Piper zaman asimi (30s)")
-            return None
-        except FileNotFoundError:
-            logger.error("Piper binary bulunamadi: %s", self.binary_path)
-            return None
+            input_ids = np.array([phoneme_ids], dtype=np.int64)
+            input_lengths = np.array([len(phoneme_ids)], dtype=np.int64)
+            scales = np.array([0.667, self.length_scale, 0.8], dtype=np.float32)
+
+            sess = ort.InferenceSession(model_path)
+            result = sess.run(None, {
+                "input": input_ids,
+                "input_lengths": input_lengths,
+                "scales": scales,
+            })
+            audio = result[0].squeeze()
+            pcm = (audio * 32767).astype(np.int16)
+            return pcm.tobytes()
+        except Exception as e:
+            logger.warning("ONNX fallback hatasi: %s", e)
+        return None
 
     def _preprocess_japanese(self, text: str) -> str:
         """Japonca metin ön işleme - Kanji'yi okunabilir formata çevir."""

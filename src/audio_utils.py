@@ -82,7 +82,21 @@ class AudioStream:
 
 
 def play_wav_bytes(wav_data: bytes, device_index: Optional[int] = None):
-    """WAV formatındaki ses verisini hoparlörden çal."""
+    """WAV formatındaki ses verisini hoparlörden çal. PipeWire/PyAudio fallback."""
+    # Önce pw-play dene (PipeWire - Bluetooth için en güvenilir)
+    try:
+        import tempfile, subprocess, os
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(wav_data)
+            tmp_path = f.name
+        subprocess.run(["pw-play", tmp_path], timeout=30, check=True,
+                       capture_output=True)
+        os.unlink(tmp_path)
+        return
+    except (FileNotFoundError, subprocess.SubprocessError):
+        logger.debug("pw-play basarisiz, PyAudio deneniyor")
+
+    # PyAudio fallback
     pa = pyaudio.PyAudio()
     try:
         wf = wave.open(io.BytesIO(wav_data), "rb")
