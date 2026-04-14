@@ -90,10 +90,18 @@ class TextToSpeech:
                 raw_audio = self._synth_binary(text, model_path, config_path)
 
             if raw_audio is None:
-                # Fallback: onnxruntime ile doğrudan çalıştır
                 raw_audio = self._synth_onnx(text, model_path, config_path)
 
             if raw_audio is None:
+                # Son fallback: espeak-ng (ozellikle Japonca icin)
+                espeak_wav = self._synth_espeak(text, language)
+                if espeak_wav is not None:
+                    elapsed = time.time() - start
+                    logger.info(
+                        "TTS tamamlandi [espeak] (lang=%s, sure=%.2fs)",
+                        language, elapsed,
+                    )
+                    return espeak_wav  # espeak zaten WAV uretir
                 return None
 
             elapsed = time.time() - start
@@ -179,6 +187,25 @@ class TextToSpeech:
             return pcm.tobytes()
         except Exception as e:
             logger.warning("ONNX fallback hatasi: %s", e)
+        return None
+
+    def _synth_espeak(self, text, language):
+        """espeak-ng fallback (ozellikle Japonca/Korece icin)."""
+        lang_map = {"ja": "ja", "ko": "ko", "en": "en", "tr": "tr"}
+        espeak_lang = lang_map.get(language, "en")
+        try:
+            proc = subprocess.run(
+                ["espeak-ng", "-v", espeak_lang, "-s", "130",
+                 "--stdout", text],
+                capture_output=True, timeout=15,
+            )
+            if proc.returncode == 0 and len(proc.stdout) > 44:
+                logger.info("espeak-ng fallback kullanildi (lang=%s)", language)
+                # espeak-ng dogrudan WAV uretir
+                return proc.stdout
+            logger.warning("espeak-ng bos cikti veya hata (lang=%s)", language)
+        except (FileNotFoundError, subprocess.TimeoutExpired) as e:
+            logger.warning("espeak-ng kullanilamadi: %s", e)
         return None
 
     def _preprocess_japanese(self, text: str) -> str:
